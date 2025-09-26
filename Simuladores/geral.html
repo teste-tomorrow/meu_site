@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GERÊNCIA DE CONFIGURAÇÃO DE SOFTWARE - Simulação Git</title>
+    <style>
+        :root {
+            --cor-fundo: #f6f8fa;
+            --cor-borda: #d0d7de;
+            --cor-texto: #24292f;
+            --cor-primaria: #0969da;
+            --cor-sucesso: #1a7f37;
+            --cor-perigo: #d1242f;
+            --cor-fundo-code: #f0f0f0;
+            --cor-fundo-header: #24292f;
+            --cor-texto-header: #ffffff;
+            --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--cor-fundo);
+            color: var(--cor-texto);
+            margin: 0;
+            padding: 0;
+            line-height: 1.5;
+        }
+
+        header {
+            background-color: var(--cor-fundo-header);
+            color: var(--cor-texto-header);
+            padding: 1rem 2rem;
+            text-align: center;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 2em;
+        }
+
+        main {
+            display: flex;
+            flex-direction: column;
+            padding: 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+            gap: 2rem;
+        }
+
+        .simulation-feature {
+            background-color: #ffffff;
+            border: 1px solid var(--cor-borda);
+            border-radius: 6px;
+            padding: 1.5rem;
+            transition: box-shadow 0.3s ease-in-out;
+        }
+
+        .simulation-feature:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .simulation-feature h2 {
+            border-bottom: 2px solid var(--cor-borda);
+            padding-bottom: 0.5rem;
+            margin-top: 0;
+        }
+
+        .flex-container {
+            display: flex;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .column {
+            flex: 1;
+            min-width: 300px;
+        }
+        
+        .column h3 {
+            margin-top: 0;
+            color: #57606a;
+            font-size: 1.1em;
+        }
+
+        /* Componentes */
+        .file-explorer ul {
+            list-style-type: none;
+            padding: 0;
+        }
+        .file-explorer li {
+            padding: 0.5rem;
+            cursor: pointer;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .file-explorer li:hover {
+            background-color: #f0f3f6;
+        }
+        .file-explorer li.active {
+            background-color: var(--cor-primaria);
+            color: white;
+        }
+
+        .code-editor textarea {
+            width: 100%;
+            height: 200px;
+            border: 1px solid var(--cor-borda);
+            border-radius: 4px;
+            padding: 0.5rem;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+            font-size: 0.9em;
+            background-color: var(--cor-fundo-code);
+            resize: vertical;
+        }
+
+        .branch-selector select, button {
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            border: 1px solid var(--cor-borda);
+            font-size: 1em;
+            cursor: pointer;
+        }
+
+        button {
+            background-color: #f6f8fa;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #f0f3f6;
+            border-color: #c0c7ce;
+        }
+        
+        .btn-commit {
+            background-color: var(--cor-sucesso);
+            color: white;
+            border-color: var(--cor-sucesso);
+        }
+        .btn-commit:hover {
+            background-color: #166b2e;
+            border-color: #166b2e;
+        }
+
+        .staging-area ul {
+            list-style: none;
+            padding: 0;
+            min-height: 50px;
+            background-color: #f0f3f6;
+            border: 1px dashed var(--cor-borda);
+            border-radius: 4px;
+            padding: 1rem;
+        }
+        .staging-area li {
+            padding: 0.3rem;
+            background-color: #e0e8f0;
+            margin-bottom: 5px;
+            border-radius: 3px;
+        }
+        
+        #commitMessage {
+            width: calc(100% - 1.2rem);
+            margin-bottom: 1rem;
+        }
+
+        .history-viewer {
+            position: relative;
+            padding: 1rem;
+        }
+        #commit-graph {
+            list-style: none;
+            padding-left: 20px;
+        }
+        #commit-graph li {
+            position: relative;
+            padding: 8px 8px 8px 30px;
+            border-left: 2px solid #ccc;
+        }
+        #commit-graph li::before {
+            content: '';
+            position: absolute;
+            left: -9px;
+            top: 14px;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background-color: #ccc;
+            border: 2px solid white;
+        }
+        #commit-graph li:hover {
+            background-color: #f0f3f6;
+            cursor: pointer;
+        }
+        .commit-info {
+            font-family: monospace;
+            font-size: 0.8em;
+            color: #57606a;
+        }
+        .commit-message {
+            font-weight: bold;
+        }
+
+        #diff-view {
+            background-color: var(--cor-fundo-code);
+            border: 1px solid var(--cor-borda);
+            border-radius: 4px;
+            padding: 1rem;
+            min-height: 100px;
+            white-space: pre-wrap;
+            font-family: monospace;
+        }
+        .diff-add { background-color: #e6ffec; color: #1a7f37;}
+        .diff-rem { background-color: #ffebe9; color: #d1242f;}
+        
+        .feedback {
+            margin-top: 1rem;
+            padding: 0.8rem;
+            border-radius: 6px;
+            display: none;
+        }
+        .feedback.success {
+            background-color: #dff0d8;
+            border: 1px solid #d6e9c6;
+            color: #3c763d;
+        }
+        .feedback.error {
+            background-color: #f2dede;
+            border: 1px solid #ebccd1;
+            color: #a94442;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>GERÊNCIA DE CONFIGURAÇÃO DE SOFTWARE</h1>
+        <p>Simulação Interativa de Git e GitHub</p>
+    </header>
+
+    <main>
+        <section class="simulation-feature">
+            <h2>1. Função Identificação no GitHub Web</h2>
+            <p>Explore a estrutura de arquivos, troque de branches e visualize o histórico de commits para entender como o projeto está organizado.</p>
+            <div class="flex-container">
+                <div class="column">
+                    <h3>Branch Atual</h3>
+                    <div class="branch-selector">
+                        <select id="branch-select">
+                            <option value="main">main</option>
+                            <option value="develop">develop</option>
+                        </select>
+                        <input type="text" id="newBranchName" placeholder="Nome do novo branch">
+                        <button id="createBranchBtn">Criar Branch</button>
+                    </div>
+                </div>
+                <div class="column file-explorer">
+                    <h3>Arquivos do Projeto</h3>
+                    <ul id="file-list"></ul>
+                </div>
+            </div>
+        </section>
+
+        <section class="simulation-feature">
+            <h2>2. Função Modificação no GitHub Web</h2>
+            <p>Selecione um arquivo na lista acima para carregá-lo aqui. Faça alterações e veja como o sistema rastreia suas modificações.</p>
+            <div class="code-editor">
+                <h3 id="editing-filename">Selecione um arquivo para editar</h3>
+                <textarea id="code-area" placeholder="O conteúdo do arquivo aparecerá aqui..."></textarea>
+                <div class="feedback" id="mod-feedback"></div>
+            </div>
+        </section>
+
+        <section class="simulation-feature">
+            <h2>3. Função Registro no GitHub Web</h2>
+            <p>Após modificar um arquivo, clique em "Adicionar para Commit" (simulando <code>git add</code>). Depois, escreva uma mensagem e clique em "Commit" para registrar suas alterações no histórico.</p>
+            <div class="flex-container">
+                <div class="column">
+                    <h3>Arquivos Modificados</h3>
+                    <ul id="modified-files">
+                        </ul>
+                </div>
+                <div class="column staging-area">
+                    <h3>Área de Staging (Arquivos Prontos para Commit)</h3>
+                    <ul id="staged-files">
+                        </ul>
+                </div>
+                <div class="column">
+                    <h3>Realizar Commit</h3>
+                    <textarea id="commitMessage" placeholder="Escreva sua mensagem de commit aqui..."></textarea>
+                    <button id="commitBtn" class="btn-commit">Commit</button>
+                    <div class="feedback" id="reg-feedback"></div>
+                </div>
+            </div>
+        </section>
+
+     
+    </main>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // ===================================
+        // BANCO DE DADOS VIRTUAL (SIMULAÇÃO)
+        // ===================================
+        let db = {
+            commits: {},
+            branches: {
+                'main': 'commit0',
+                'develop': 'commit1'
+            },
+            HEAD: 'main' // Branch atual
+        };
+
+        // Commit inicial
+        const commit0 = {
+            id: 'commit0',
+            parent: null,
+            message: 'Commit inicial: Cria estrutura do projeto',
+            files: {
+                'index.html': `<!DOCTYPE html>\n<html>\n<head><title>Meu Site</title></head>\n<body>\n  <h1>Bem-vindo!</h1>\n</body>\n</html>`,
+                'style.css': `body {\n  font-family: sans-serif;\n}`,
+                'README.md': '# Meu Projeto\nEste é um projeto de exemplo.'
+            }
+        };
+        db.commits['commit0'] = commit0;
+
+        // Commit no branch develop
+        const commit1 = {
+            id: 'commit1',
+            parent: 'commit0',
+            message: 'feat: Adiciona header na página principal',
+            files: {
+                ...commit0.files,
+                'index.html': `<!DOCTYPE html>\n<html>\n<head><title>Meu Site</title></head>\n<body>\n  <header>Novo Cabeçalho</header>\n  <h1>Bem-vindo!</h1>\n</body>\n</html>`,
+            }
+        };
+        db.commits['commit1'] = commit1;
+        
+        // Estado da Simulação
+        let workingDirectory = {}; // Arquivos modificados mas não em staging
+        let stagedFiles = {}; // Arquivos prontos para commit (git add)
+        let currentFile = null; // Arquivo sendo editado
+
+        // ===================================
+        // ELEMENTOS DA UI
+        // ===================================
+        const branchSelect = document.getElementById('branch-select');
+        const createBranchBtn = document.getElementById('createBranchBtn');
+        const newBranchNameInput = document.getElementById('newBranchName');
+        const fileList = document.getElementById('file-list');
+        const codeArea = document.getElementById('code-area');
+        const editingFilename = document.getElementById('editing-filename');
+        const modifiedFilesList = document.getElementById('modified-files');
+        const stagedFilesList = document.getElementById('staged-files');
+        const commitMessageInput = document.getElementById('commitMessage');
+        const commitBtn = document.getElementById('commitBtn');
+        const commitGraph = document.getElementById('commit-graph');
+        const diffView = document.getElementById('diff-view');
+        const selectedCommitIdSpan = document.getElementById('selected-commit-id');
+        const modFeedback = document.getElementById('mod-feedback');
+        const regFeedback = document.getElementById('reg-feedback');
+
+
+        // ===================================
+        // FUNÇÕES DA SIMULAÇÃO
+        // ===================================
+
+        function showFeedback(element, message, type) {
+            element.textContent = message;
+            element.className = `feedback ${type}`;
+            element.style.display = 'block';
+            setTimeout(() => { element.style.display = 'none'; }, 4000);
+        }
+
+        function getCurrentCommit() {
+            const branchHead = db.branches[db.HEAD];
+            return db.commits[branchHead];
+        }
+        
+        // --- Renderização ---
+        function renderFileList() {
+            fileList.innerHTML = '';
+            const currentCommit = getCurrentCommit();
+            if (!currentCommit) return;
+
+            const files = currentCommit.files;
+            for (const filename in files) {
+                const li = document.createElement('li');
+                li.textContent = `📄 ${filename}`;
+                li.dataset.filename = filename;
+                if (filename === currentFile) {
+                    li.classList.add('active');
+                }
+                fileList.appendChild(li);
+            }
+        }
+
+        function renderBranches() {
+            const currentVal = branchSelect.value;
+            branchSelect.innerHTML = '';
+            for (const branchName in db.branches) {
+                const option = document.createElement('option');
+                option.value = branchName;
+                option.textContent = branchName;
+                branchSelect.appendChild(option);
+            }
+            branchSelect.value = currentVal;
+        }
+
+        function renderModifiedFiles() {
+            modifiedFilesList.innerHTML = '';
+            for (const filename in workingDirectory) {
+                if (!stagedFiles[filename]) {
+                    const li = document.createElement('li');
+                    li.textContent = `📝 ${filename}`;
+                    const addButton = document.createElement('button');
+                    addButton.textContent = 'Adicionar para Commit';
+                    addButton.style.marginLeft = '10px';
+                    addButton.onclick = () => addToStaging(filename);
+                    li.appendChild(addButton);
+                    modifiedFilesList.appendChild(li);
+                }
+            }
+        }
+
+        function renderStagedFiles() {
+            stagedFilesList.innerHTML = '';
+            for (const filename in stagedFiles) {
+                const li = document.createElement('li');
+                li.textContent = `✅ ${filename}`;
+                stagedFilesList.appendChild(li);
+            }
+        }
+        
+        function renderCommitGraph() {
+            commitGraph.innerHTML = '';
+            let currentBranchCommitId = db.branches[db.HEAD];
+            
+            // Simplesmente mostra o histórico linear do branch atual
+            let commitId = currentBranchCommitId;
+            while(commitId) {
+                const commit = db.commits[commitId];
+                const li = document.createElement('li');
+                li.dataset.commitId = commit.id;
+                
+                const messageSpan = document.createElement('span');
+                messageSpan.className = 'commit-message';
+                messageSpan.textContent = commit.message;
+                
+                const infoSpan = document.createElement('span');
+                infoSpan.className = 'commit-info';
+                infoSpan.textContent = ` (${commit.id.substring(0, 7)})`;
+                
+                li.appendChild(messageSpan);
+                li.appendChild(infoSpan);
+
+                commitGraph.appendChild(li);
+                commitId = commit.parent;
+            }
+        }
+
+        function renderAll() {
+            renderBranches();
+            renderFileList();
+            renderModifiedFiles();
+            renderStagedFiles();
+            renderCommitGraph();
+        }
+
+        // --- Ações do Git ---
+        function switchBranch(branchName) {
+            if (Object.keys(workingDirectory).length > 0 || Object.keys(stagedFiles).length > 0) {
+                alert('Erro: Você tem alterações não commitadas. Faça o commit ou reverta as alterações antes de trocar de branch.');
+                branchSelect.value = db.HEAD; // Volta para o branch antigo
+                return;
+            }
+            db.HEAD = branchName;
+            currentFile = null;
+            codeArea.value = '';
+            editingFilename.textContent = 'Selecione um arquivo para editar';
+            renderAll();
+        }
+
+        function createBranch() {
+            const newBranchName = newBranchNameInput.value.trim();
+            if (!newBranchName || db.branches[newBranchName]) {
+                alert('Nome de branch inválido ou já existente.');
+                return;
+            }
+            const currentCommitId = db.branches[db.HEAD];
+            db.branches[newBranchName] = currentCommitId;
+            newBranchNameInput.value = '';
+            renderBranches();
+            switchBranch(newBranchName); // Troca para o novo branch
+            branchSelect.value = newBranchName;
+            showFeedback(modFeedback, `Branch "${newBranchName}" criado com sucesso!`, 'success');
+        }
+
+        function openFile(filename) {
+            const currentCommit = getCurrentCommit();
+            if (currentCommit && currentCommit.files[filename]) {
+                currentFile = filename;
+                codeArea.value = workingDirectory[filename] || currentCommit.files[filename];
+                editingFilename.textContent = `Editando: ${filename}`;
+                // Atualiza a classe 'active' na lista de arquivos
+                document.querySelectorAll('#file-list li').forEach(li => {
+                    li.classList.toggle('active', li.dataset.filename === filename);
+                });
+            }
+        }
+        
+        function handleCodeChange() {
+            if (currentFile) {
+                const currentCommit = getCurrentCommit();
+                const originalContent = currentCommit.files[currentFile];
+                if (codeArea.value !== originalContent) {
+                    workingDirectory[currentFile] = codeArea.value;
+                } else {
+                    delete workingDirectory[currentFile];
+                }
+                renderModifiedFiles();
+            }
+        }
+
+        function addToStaging(filename) {
+            stagedFiles[filename] = workingDirectory[filename];
+            delete workingDirectory[filename];
+            showFeedback(regFeedback, `Arquivo "${filename}" adicionado à área de staging.`, 'success');
+            renderAll();
+        }
+
+        function performCommit() {
+            const message = commitMessageInput.value.trim();
+            if (Object.keys(stagedFiles).length === 0) {
+                showFeedback(regFeedback, 'Nenhum arquivo na área de staging para commitar.', 'error');
+                return;
+            }
+            if (!message) {
+                showFeedback(regFeedback, 'A mensagem de commit é obrigatória.', 'error');
+                return;
+            }
+
+            const parentCommit = getCurrentCommit();
+            const newFiles = { ...parentCommit.files, ...stagedFiles };
+            
+            const newCommitId = `commit${Object.keys(db.commits).length}`;
+            const newCommit = {
+                id: newCommitId,
+                parent: parentCommit.id,
+                message: message,
+                files: newFiles
+            };
+
+            db.commits[newCommitId] = newCommit;
+            db.branches[db.HEAD] = newCommitId;
+
+            // Limpa tudo
+            stagedFiles = {};
+            commitMessageInput.value = '';
+            
+            showFeedback(regFeedback, `Commit "${newCommitId.substring(0,7)}" realizado com sucesso!`, 'success');
+            renderAll();
+        }
+
+        function showDiff(commitId) {
+            selectedCommitIdSpan.textContent = commitId.substring(0, 7);
+            const commit = db.commits[commitId];
+            if (!commit) return;
+
+            const parent = db.commits[commit.parent];
+            if (!parent) {
+                diffView.innerHTML = '<p>Este é o primeiro commit. Não há diferenças para mostrar.</p>';
+                return;
+            }
+
+            let diffHtml = '';
+            const allFiles = new Set([...Object.keys(commit.files), ...Object.keys(parent.files)]);
+
+            allFiles.forEach(filename => {
+                const oldContent = parent.files[filename] || '';
+                const newContent = commit.files[filename] || '';
+                if (oldContent !== newContent) {
+                    diffHtml += `<strong>--- ${filename}\n+++ ${filename}</strong>\n`;
+                    const oldLines = oldContent.split('\n');
+                    const newLines = newContent.split('\n');
+                    // Simulação de diff simples
+                    oldLines.forEach(line => {
+                        if (!newLines.includes(line)) {
+                           diffHtml += `<span class="diff-rem">- ${line}</span>\n`;
+                        }
+                    });
+                    newLines.forEach(line => {
+                        if (!oldLines.includes(line)) {
+                           diffHtml += `<span class="diff-add">+ ${line}</span>\n`;
+                        }
+                    });
+                }
+            });
+
+            diffView.innerHTML = diffHtml || '<p>Nenhuma alteração de conteúdo neste commit (talvez um merge).</p>';
+        }
+
+        // ===================================
+        // EVENT LISTENERS
+        // ===================================
+        branchSelect.addEventListener('change', (e) => switchBranch(e.target.value));
+        createBranchBtn.addEventListener('click', createBranch);
+        
+        fileList.addEventListener('click', (e) => {
+            if (e.target.tagName === 'LI' && e.target.dataset.filename) {
+                openFile(e.target.dataset.filename);
+            }
+        });
+
+        codeArea.addEventListener('keyup', handleCodeChange);
+
+        commitBtn.addEventListener('click', performCommit);
+
+        commitGraph.addEventListener('click', (e) => {
+            const li = e.target.closest('li');
+            if (li && li.dataset.commitId) {
+                showDiff(li.dataset.commitId);
+            }
+        });
+
+        // ===================================
+        // INICIALIZAÇÃO
+        // ===================================
+        renderAll();
+    });
+    </script>
+
+</body>
+</html>

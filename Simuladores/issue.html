@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Workflow - Projeto Tomorrow</title>
+    <style>
+        :root {
+            /* Paleta de Cores Tomorrow */
+            --tomorrow-orange: #f47b20;
+            --tomorrow-yellow: #fccb00;
+            --tomorrow-blue: #00aef0;
+            
+            /* Cores base do GitHub */
+            --color-canvas-default: #f6f8fa;
+            --color-fg-default: #1f2328;
+            --color-border-default: #d0d7de;
+            --color-neutral-muted: #57606a;
+            --color-accent-fg: #0969da;
+            --color-closed-fg: #8250df;
+            --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--color-canvas-default);
+            color: var(--color-fg-default);
+            margin: 0;
+            line-height: 1.5;
+        }
+
+        .tomorrow-header {
+            background-color: #161b22;
+            color: #e6edf3;
+            text-align: center;
+            padding: 1.5rem;
+            border-bottom: 5px solid var(--tomorrow-orange);
+        }
+        .tomorrow-header h1 { margin: 0; font-size: 1.8rem; color: var(--tomorrow-yellow); }
+        .tomorrow-header p { margin: 0.25rem 0; font-size: 1rem; }
+
+        #app-container {
+            max-width: 1012px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        
+        /* Layout Principal do Simulador */
+        .simulator-box {
+            background-color: #ffffff;
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+        }
+        .simulator-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem;
+            background-color: var(--color-canvas-default);
+            border-bottom: 1px solid var(--color-border-default);
+        }
+        .role-switcher { display: flex; border: 1px solid var(--color-border-default); border-radius: 6px; }
+        .role-switcher button {
+            padding: 5px 12px;
+            border: none;
+            background-color: #fff;
+            cursor: pointer;
+        }
+        .role-switcher button.active { background-color: var(--color-accent-fg); color: #fff; }
+        .simulator-body { padding: 1.5rem; }
+
+        /* Dicas Didáticas */
+        .didactic-tip {
+            background-color: #f0f6ff;
+            border: 1px solid #79c0ff;
+            border-radius: 6px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+        .didactic-tip strong { color: var(--color-accent-fg); }
+
+        /* Botões e Utilitários */
+        .btn { font-size: 14px; padding: 5px 16px; border-radius: 6px; border: 1px solid var(--color-border-default); cursor: pointer; font-weight: 500; }
+        .btn-primary { background-color: var(--tomorrow-orange); color: white; border-color: var(--tomorrow-orange); }
+        .btn:disabled { cursor: not-allowed; opacity: 0.6; }
+
+        /* Visão Inicial (Lista de Issues) */
+        .issue-list-view { text-align: center; }
+
+        /* Visão de Nova Issue */
+        .new-issue-view input, .new-issue-view textarea {
+            width: 100%;
+            padding: 8px 12px;
+            font-size: 1rem;
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            box-sizing: border-box;
+            margin-bottom: 1rem;
+        }
+        .new-issue-view textarea { min-height: 150px; }
+
+        /* Visão de Detalhes da Issue */
+        .issue-details-header { padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--color-border-default); }
+        .issue-title { font-size: 2rem; font-weight: 400; }
+        .issue-title span { color: var(--color-neutral-muted); }
+        .issue-status { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 2em; font-weight: 600; color: white; margin-top: 8px; }
+        .issue-status.open { background-color: var(--tomorrow-orange); }
+        .issue-status.closed { background-color: var(--color-closed-fg); }
+
+        .issue-main-layout { display: flex; gap: 1.5rem; }
+        .issue-timeline { flex: 1; }
+        .issue-sidebar { width: 240px; }
+
+        /* Histórico (Timeline) */
+        .timeline-item { position: relative; padding: 0.5rem 0 0.5rem 2rem; }
+        .timeline-item:before { content: ''; position: absolute; left: 11px; top: 18px; bottom: -18px; width: 2px; background-color: var(--color-border-default); }
+        .timeline-item:last-child:before { display: none; }
+
+        .timeline-comment { border: 1px solid var(--color-border-default); border-radius: 6px; }
+        .comment-header { background-color: var(--color-canvas-default); padding: 8px 12px; border-bottom: 1px solid var(--color-border-default); font-size: 0.9rem; }
+        .comment-body { padding: 12px; }
+        .timeline-event { font-size: 0.9rem; color: var(--color-neutral-muted); }
+        .timeline-icon { position: absolute; left: 0; top: 10px; width: 24px; height: 24px; border-radius: 50%; background-color: var(--color-neutral-muted); color: white; display: flex; align-items: center; justify-content: center; }
+        
+        /* Barra Lateral */
+        .sidebar-item { border-bottom: 1px solid var(--color-border-default); padding-bottom: 1rem; margin-bottom: 1rem; }
+        .sidebar-item h4 { font-size: 0.9rem; margin: 0 0 0.5rem 0; color: var(--color-neutral-muted); }
+        .labels-list span, .assignees-list span { display: inline-block; padding: 2px 8px; font-weight: 500; border-radius: 2em; margin: 2px; font-size: 0.8rem; }
+        .options-list div { padding: 4px; cursor: pointer; border-radius: 4px; }
+        .options-list div:hover { background-color: #f6f8fa; }
+        .sidebar-item:not(.active) .options-list { display: none; }
+        
+    </style>
+</head>
+<body>
+
+    <header class="tomorrow-header">
+        <h1>Projeto Tomorrow</h1>
+        <p>Universidade Federal da Bahia - Curso de Gerência de Configuração de Software</p>
+        <p>Prof. Marco Aurélio Thompson</p>
+    </header>
+
+    <div id="app-container">
+        </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+        // ===================================
+        // ESTADO CENTRAL DA APLICAÇÃO (STATE)
+        // ===================================
+        let state = {};
+
+        function initialState() {
+            return {
+                currentView: 'list', // 'list', 'new', 'details'
+                currentUser: 'creator', // 'creator', 'developer'
+                issue: null,
+                users: {
+                    creator: { name: 'aluno_criador', avatar: '...' },
+                    developer: { name: 'dev_user', avatar: '...' }
+                },
+                availableLabels: [
+                    { name: 'bug', color: 'var(--tomorrow-yellow)' },
+                    { name: 'enhancement', color: 'var(--tomorrow-blue)' },
+                    { name: 'documentation', color: '#a2eeef' }
+                ],
+                availableAssignees: ['dev_user', 'outro_dev']
+            };
+        }
+
+        // ===================================
+        // FUNÇÕES DE AÇÃO (MODIFICAM O ESTADO)
+        // ===================================
+        function switchUser(role) {
+            state.currentUser = role;
+            render();
+        }
+
+        function showNewIssueForm() {
+            state.currentView = 'new';
+            render();
+        }
+
+        function createIssue(title, body) {
+            if (!title.trim() || !body.trim()) {
+                alert("Título e descrição são obrigatórios.");
+                return;
+            }
+            state.issue = {
+                id: 1,
+                title,
+                status: 'open',
+                author: state.users.creator.name,
+                labels: [],
+                assignees: [],
+                timeline: [{
+                    type: 'comment',
+                    user: state.users.creator.name,
+                    body: body,
+                    timestamp: new Date()
+                }]
+            };
+            state.currentView = 'details';
+            render();
+        }
+
+        function toggleLabel(labelName) {
+            const issue = state.issue;
+            const label = state.availableLabels.find(l => l.name === labelName);
+            const labelIndex = issue.labels.findIndex(l => l.name === labelName);
+
+            if (labelIndex > -1) {
+                issue.labels.splice(labelIndex, 1);
+            } else {
+                issue.labels.push(label);
+            }
+            addHistoryEvent(`adicionou a label <span style="background-color:${label.color}40;color:${label.color};padding:0 4px;border-radius:1em;">${label.name}</span>`, '🏷️');
+            render();
+        }
+        
+        function toggleAssignee(assigneeName) {
+            const issue = state.issue;
+            const assigneeIndex = issue.assignees.indexOf(assigneeName);
+            
+            if (assigneeIndex > -1) {
+                issue.assignees.splice(assigneeIndex, 1);
+            } else {
+                issue.assignees.push(assigneeName);
+            }
+            addHistoryEvent(`atribuiu a <strong>${assigneeName}</strong>`, '👤');
+            render();
+        }
+
+        function toggleIssueStatus() {
+            state.issue.status = state.issue.status === 'open' ? 'closed' : 'open';
+            const actionText = state.issue.status === 'closed' ? 'fechou esta issue' : 'reabriu esta issue';
+            addHistoryEvent(actionText, '✔️');
+            render();
+        }
+
+        function addHistoryEvent(text, icon) {
+            state.issue.timeline.push({
+                type: 'event',
+                user: state.users[state.currentUser].name,
+                text,
+                icon,
+                timestamp: new Date()
+            });
+        }
+
+
+        // ===================================
+        // FUNÇÕES DE RENDERIZAÇÃO (CRIAM O HTML)
+        // ===================================
+        
+        function renderDidacticTip(role, view) {
+            let tip = '';
+            if (role === 'creator' && view === 'list') {
+                tip = "<strong>Criador:</strong> Seu papel é reportar problemas ou sugerir ideias. Clique em 'Nova Issue' para começar. No GitHub real, este botão fica na aba 'Issues' do repositório.";
+            } else if (role === 'developer' && view === 'list') {
+                tip = "<strong>Desenvolvedor:</strong> Seu papel é analisar e resolver as issues. No momento, não há nenhuma issue para trabalhar. Aguarde o criador reportar uma.";
+            } else if (view === 'new') {
+                tip = "<strong>Dica:</strong> Um bom relatório de issue é específico, claro e contém os passos para reproduzir o problema. Isso ajuda os desenvolvedores a agirem mais rápido.";
+            } else if (role === 'developer' && view === 'details') {
+                tip = "<strong>Desenvolvedor:</strong> Analise a issue. Use as opções na barra lateral para categorizar com 'Labels', atribuir um responsável e, quando o trabalho estiver concluído, fechar a issue.";
+            }
+            return tip ? `<div class="didactic-tip">💡 ${tip}</div>` : '';
+        }
+
+        function renderListView() {
+            const isCreator = state.currentUser === 'creator';
+            return `
+                ${renderDidacticTip(state.currentUser, 'list')}
+                <div class="issue-list-view">
+                    ${isCreator
+                        ? `<button class="btn btn-primary" data-action="show-new-form">Nova Issue</button>`
+                        : `<p>Nenhuma issue aberta no momento.</p>`
+                    }
+                </div>
+            `;
+        }
+
+        function renderNewIssueView() {
+            return `
+                ${renderDidacticTip(state.currentUser, 'new')}
+                <div class="new-issue-view">
+                    <input type="text" id="issue-title-input" placeholder="Título">
+                    <textarea id="issue-body-input" placeholder="Descreva a issue detalhadamente..."></textarea>
+                    <div style="text-align:right;">
+                        <button class="btn btn-primary" data-action="create-issue">Criar Issue</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderIssueDetailsView() {
+            const issue = state.issue;
+            const isDeveloper = state.currentUser === 'developer';
+
+            // Renderiza o Histórico (Timeline)
+            const timelineHTML = issue.timeline.map(item => {
+                if (item.type === 'comment') {
+                    return `
+                        <div class="timeline-item">
+                            <div class="timeline-icon">👤</div>
+                            <div class="timeline-comment">
+                                <div class="comment-header"><strong>${item.user}</strong> comentou</div>
+                                <div class="comment-body">${item.body.replace(/\n/g, '<br>')}</div>
+                            </div>
+                        </div>
+                    `;
+                }
+                return `
+                    <div class="timeline-item">
+                         <div class="timeline-icon">${item.icon}</div>
+                         <div class="timeline-event"><strong>${item.user}</strong> ${item.text}</div>
+                    </div>
+                `;
+            }).join('');
+
+            // Renderiza a Barra Lateral
+            const sidebarHTML = `
+                <div class="sidebar-item ${isDeveloper ? 'active' : ''}">
+                    <h4>Labels</h4>
+                    <div class="labels-list">
+                        ${issue.labels.map(l => `<span style="background-color:${l.color}40;color:${l.color};">${l.name}</span>`).join('') || 'Nenhuma'}
+                    </div>
+                    <div class="options-list">
+                        ${state.availableLabels.map(l => `<div data-action="toggle-label" data-label-name="${l.name}">${l.name}</div>`).join('')}
+                    </div>
+                </div>
+                <div class="sidebar-item ${isDeveloper ? 'active' : ''}">
+                    <h4>Assignees</h4>
+                    <div class="assignees-list">
+                        ${issue.assignees.map(a => `<span>${a}</span>`).join('') || 'Ninguém'}
+                    </div>
+                    <div class="options-list">
+                         ${state.availableAssignees.map(a => `<div data-action="toggle-assignee" data-assignee-name="${a}">${a}</div>`).join('')}
+                    </div>
+                </div>
+                <button class="btn" data-action="toggle-status" ${!isDeveloper ? 'disabled' : ''}>
+                    ${issue.status === 'open' ? 'Fechar Issue' : 'Reabrir Issue'}
+                </button>
+            `;
+
+            return `
+                ${renderDidacticTip(state.currentUser, 'details')}
+                <div class="issue-details-header">
+                    <h2 class="issue-title">${issue.title} <span>#${issue.id}</span></h2>
+                    <div class="issue-status ${issue.status}">
+                        ${issue.status.charAt(0).toUpperCase() + issue.status.slice(1)}
+                    </div>
+                </div>
+                <div class="issue-main-layout">
+                    <div class="issue-timeline">${timelineHTML}</div>
+                    <div class="issue-sidebar">${sidebarHTML}</div>
+                </div>
+            `;
+        }
+
+        // Função principal que decide o que renderizar
+        function render() {
+            const app = document.getElementById('app-container');
+            let content;
+
+            switch (state.currentView) {
+                case 'new':
+                    content = renderNewIssueView();
+                    break;
+                case 'details':
+                    content = renderIssueDetailsView();
+                    break;
+                case 'list':
+                default:
+                    content = renderListView();
+            }
+
+            app.innerHTML = `
+                <div class="simulator-box">
+                    <div class="simulator-header">
+                        <div class="role-switcher">
+                            <button data-action="switch-user" data-role="creator" class="${state.currentUser === 'creator' ? 'active' : ''}">Criador</button>
+                            <button data-action="switch-user" data-role="developer" class="${state.currentUser === 'developer' ? 'active' : ''}">Desenvolvedor</button>
+                        </div>
+                        <button class="btn" data-action="reset">Reiniciar Simulação</button>
+                    </div>
+                    <div class="simulator-body">
+                        ${content}
+                    </div>
+                </div>
+            `;
+        }
+
+        // ===================================
+        // GERENCIADOR DE EVENTOS (EVENT LISTENER)
+        // ===================================
+        document.getElementById('app-container').addEventListener('click', e => {
+            const action = e.target.dataset.action;
+            if (!action) return;
+
+            switch (action) {
+                case 'switch-user':
+                    switchUser(e.target.dataset.role);
+                    break;
+                case 'reset':
+                    init();
+                    break;
+                case 'show-new-form':
+                    showNewIssueForm();
+                    break;
+                case 'create-issue':
+                    const title = document.getElementById('issue-title-input').value;
+                    const body = document.getElementById('issue-body-input').value;
+                    createIssue(title, body);
+                    break;
+                case 'toggle-label':
+                    toggleLabel(e.target.dataset.labelName);
+                    break;
+                case 'toggle-assignee':
+                    toggleAssignee(e.target.dataset.assigneeName);
+                    break;
+                case 'toggle-status':
+                    toggleIssueStatus();
+                    break;
+            }
+        });
+
+        // ===================================
+        // INICIALIZAÇÃO
+        // ===================================
+        function init() {
+            state = initialState();
+            render();
+        }
+
+        init();
+    });
+    </script>
+</body>
+</html>

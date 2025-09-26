@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Workflow - Fork & Pull Request v2</title>
+    <style>
+        :root {
+            /* Paleta de Cores Tomorrow */
+            --tomorrow-orange: #f47b20;
+            --tomorrow-yellow: #fccb00;
+            --tomorrow-blue: #00aef0;
+            
+            /* Cores base do GitHub */
+            --color-canvas-default: #f6f8fa;
+            --color-fg-default: #1f2328;
+            --color-border-default: #d0d7de;
+            --color-neutral-muted: #57606a;
+            --color-accent-fg: #0969da;
+            --color-merged-fg: #8250df; /* Roxo para Merged */
+            --color-closed-fg: #cf222e; /* Vermelho para Closed */
+            --color-open-fg: #1a7f37; /* Verde para Open */
+            --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--color-canvas-default);
+            color: var(--color-fg-default);
+            margin: 0;
+            line-height: 1.5;
+        }
+
+        .tomorrow-header {
+            background-color: #161b22;
+            color: #e6edf3;
+            text-align: center;
+            padding: 1.5rem;
+            border-bottom: 5px solid var(--tomorrow-orange);
+        }
+        .tomorrow-header h1 { margin: 0; font-size: 1.8rem; color: var(--tomorrow-yellow); }
+        .tomorrow-header p { margin: 0.25rem 0; font-size: 1rem; }
+
+        #app-container {
+            max-width: 1012px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        
+        .simulator-box {
+            background-color: #ffffff;
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+        }
+        .simulator-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem;
+            background-color: var(--color-canvas-default);
+            border-bottom: 1px solid var(--color-border-default);
+        }
+        .role-switcher { display: flex; border: 1px solid var(--color-border-default); border-radius: 6px; }
+        .role-switcher button { padding: 5px 12px; border: none; background-color: #fff; cursor: pointer; }
+        .role-switcher button.active { background-color: var(--color-accent-fg); color: #fff; }
+        .simulator-body { padding: 1.5rem; }
+
+        .didactic-tip {
+            background-color: #f0f6ff;
+            border: 1px solid #79c0ff;
+            border-radius: 6px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+        .didactic-tip strong { color: var(--color-accent-fg); }
+
+        .btn { font-size: 14px; padding: 5px 16px; border-radius: 6px; border: 1px solid var(--color-border-default); cursor: pointer; font-weight: 500; }
+        .btn-primary { background-color: var(--tomorrow-orange); color: white; border-color: var(--tomorrow-orange); }
+        .btn-merge { background-color: var(--color-merged-fg); color: white; border-color: var(--color-merged-fg); }
+        .btn-close { background-color: var(--color-closed-fg); color: white; border-color: var(--color-closed-fg); }
+        .btn:disabled { cursor: not-allowed; opacity: 0.6; }
+
+        /* Layout dos Repositórios */
+        .repos-layout { display: flex; gap: 1.5rem; margin-bottom: 1.5rem; }
+        .repo-view { flex: 1; border: 1px solid var(--color-border-default); border-radius: 6px; }
+        .repo-view h3 { margin: 0; padding: 0.5rem 1rem; background-color: #f6f8fa; border-bottom: 1px solid var(--color-border-default); }
+        .repo-view pre { background-color: #f6f8fa; padding: 1rem; margin: 1rem; border-radius: 6px; white-space: pre-wrap; font-family: monospace; }
+        .repo-view.disabled { opacity: 0.5; }
+        @keyframes highlight { 0% { box-shadow: 0 0 0 0 var(--tomorrow-blue); } 50% { box-shadow: 0 0 15px 5px var(--tomorrow-blue); } 100% { box-shadow: 0 0 0 0 var(--tomorrow-blue); } }
+        .highlight-merge { animation: highlight 1.5s ease-out; }
+
+        /* Painel de Ações */
+        .action-panel { border: 2px dashed var(--color-border-default); border-radius: 6px; padding: 1.5rem; text-align: left; }
+        .action-panel input, .action-panel textarea { width: 100%; box-sizing: border-box; padding: 8px; margin-bottom: 10px; border-radius: 6px; border: 1px solid var(--color-border-default); }
+        #code-editor { min-height: 150px; font-family: monospace; }
+        
+        /* Visão de Pull Request */
+        .pr-title { font-size: 1.5rem; }
+        .pr-status { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 2em; font-weight: 600; color: white; }
+        .pr-status.open { background-color: var(--color-open-fg); }
+        .pr-status.merged { background-color: var(--color-merged-fg); }
+        .pr-status.closed { background-color: var(--color-closed-fg); }
+        
+        /* Estilos para o Diff */
+        .diff-view { background-color: #f6f8fa; border: 1px solid var(--color-border-default); border-radius: 6px; padding: 1rem; margin-top: 1rem; font-family: monospace; white-space: pre; }
+        .diff-add { background-color: #e6ffec; display: block; }
+        .diff-rem { background-color: #ffebe9; display: block; }
+        .diff-add:before { content: '+ '; color: var(--color-open-fg); }
+        .diff-rem:before { content: '- '; color: var(--color-closed-fg); }
+
+        /* Histórico de Eventos */
+        .history-log { margin-top: 2rem; }
+        .history-log h3 { border-bottom: 1px solid var(--color-border-default); padding-bottom: 0.5rem; }
+        .history-log ul { list-style: none; padding: 0; font-size: 0.9rem; color: var(--color-neutral-muted); }
+        .history-log li { padding: 0.5rem; border-bottom: 1px solid #eee; }
+        .history-log li:before { content: '❯'; margin-right: 10px; color: var(--tomorrow-blue); }
+    </style>
+</head>
+<body>
+    <header class="tomorrow-header">
+        <h1>Simulador de Fork & Pull Request</h1>
+        <p>Universidade Federal da Bahia - Curso de Gerência de Configuração de Software</p>
+    </header>
+
+    <div id="app-container">
+        </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+        let state = {};
+
+        function initialState() {
+            return {
+                currentUser: 'contributor',
+                upstreamRepo: {
+                    name: 'projeto-principal/website',
+                    code: { version: "1.0", theme: "light", features: ["login", "dashboard"] }
+                },
+                forkedRepo: null,
+                pullRequest: null,
+                eventHistory: ['Simulação iniciada.'],
+                justMerged: false,
+            };
+        }
+        
+        function logEvent(message) {
+            state.eventHistory.unshift(message);
+        }
+
+        function switchUser(role) {
+            state.currentUser = role;
+            logEvent(`Visão alterada para: ${role}`);
+            render();
+        }
+
+        function forkRepo() {
+            if (state.forkedRepo) return;
+            state.forkedRepo = JSON.parse(JSON.stringify(state.upstreamRepo));
+            state.forkedRepo.name = 'aluno/website';
+            logEvent(`Repositório 'projeto-principal/website' foi 'forkado' para 'aluno/website'.`);
+            render();
+        }
+
+        function createPullRequest(title, body, code) {
+            if (!title.trim() || !body.trim()) {
+                alert("Título e descrição são obrigatórios para o Pull Request.");
+                return;
+            }
+            try {
+                // Valida o JSON antes de salvar
+                const newCode = JSON.parse(code);
+                state.forkedRepo.code = newCode;
+            } catch (e) {
+                alert("O código que você escreveu não é um JSON válido. Por favor, corrija.");
+                return;
+            }
+            state.pullRequest = {
+                id: 1, title, body, status: 'open'
+            };
+            logEvent(`Pull Request #${state.pullRequest.id} ('${title}') foi aberto com as novas alterações.`);
+            render();
+        }
+
+        function mergePullRequest() {
+            if (!state.pullRequest || state.pullRequest.status !== 'open') return;
+            state.upstreamRepo.code = JSON.parse(JSON.stringify(state.forkedRepo.code));
+            state.pullRequest.status = 'merged';
+            state.justMerged = true; // Flag para a animação
+            logEvent(`Pull Request #${state.pullRequest.id} foi aprovado e 'mergeado'.`);
+            render();
+        }
+
+        function closePullRequest() {
+            if (!state.pullRequest || state.pullRequest.status !== 'open') return;
+            state.pullRequest.status = 'closed';
+            logEvent(`Pull Request #${state.pullRequest.id} foi rejeitado e fechado.`);
+            render();
+        }
+        
+        function generateDiff(oldCode, newCode) {
+            const oldLines = JSON.stringify(oldCode, null, 2).split('\n');
+            const newLines = JSON.stringify(newCode, null, 2).split('\n');
+            let diffHTML = '';
+
+            const allLines = new Set([...oldLines, ...newLines]);
+            allLines.forEach(line => {
+                const inOld = oldLines.includes(line);
+                const inNew = newLines.includes(line);
+
+                if (inNew && !inOld) {
+                    diffHTML += `<span class="diff-add">${line}</span>`;
+                } else if (!inNew && inOld) {
+                    diffHTML += `<span class="diff-rem">${line}</span>`;
+                } else {
+                    diffHTML += `<span>${line}</span>`;
+                }
+            });
+            return diffHTML.replace(/ /g, '&nbsp;'); // Mantém a indentação
+        }
+
+        function renderDidacticTip() {
+            const { currentUser, forkedRepo, pullRequest } = state;
+            let tip = '';
+
+            if (!forkedRepo) {
+                tip = "<strong>Contribuidor:</strong> Faça um 'Fork' para criar uma cópia pessoal do projeto. É nesta cópia que você irá trabalhar.";
+            } else if (!pullRequest) {
+                tip = "<strong>Contribuidor:</strong> Edite o código do seu fork no editor abaixo. Você pode mudar o valor de 'theme', adicionar uma nova propriedade, etc. Depois, dê um título, uma descrição e abra o Pull Request.";
+            } else if (pullRequest.status === 'open') {
+                if (currentUser === 'maintainer') {
+                    tip = "<strong>Mantenedor:</strong> Analise as diferenças ('diff') mostradas abaixo. As linhas em verde são adições e as em vermelho são remoções. Se estiver tudo certo, realize o 'Merge'.";
+                } else {
+                    tip = "<strong>Contribuidor:</strong> Seu Pull Request foi enviado! Aguarde a revisão do mantenedor. Ele verá exatamente as mesmas diferenças de código que você propôs.";
+                }
+            } else {
+                 tip = "<strong>Fim do fluxo:</strong> O Pull Request foi processado! Veja o estado final dos repositórios e o histórico de eventos. Reinicie a simulação para praticar um novo cenário.";
+            }
+            return tip ? `<div class="didactic-tip">💡 ${tip}</div>` : '';
+        }
+        
+        function renderRepos() {
+            const upstreamJSON = JSON.stringify(state.upstreamRepo.code, null, 2);
+            const forkHTML = state.forkedRepo
+                ? `<pre>${JSON.stringify(state.forkedRepo.code, null, 2)}</pre>`
+                : `<div style="padding: 1rem; text-align:center; color: #888;">Repositório ainda não foi 'forkado'.</div>`;
+
+            const highlightClass = state.justMerged ? 'highlight-merge' : '';
+            if (state.justMerged) {
+                // Reseta a flag para que a animação não se repita em re-renderizações
+                setTimeout(() => { state.justMerged = false; }, 1500);
+            }
+
+            return `
+                <div class="repos-layout">
+                    <div class="repo-view ${highlightClass}">
+                        <h3>UPSTREAM (Original)</h3>
+                        <pre>${upstreamJSON}</pre>
+                    </div>
+                    <div class="repo-view ${!state.forkedRepo ? 'disabled' : ''}">
+                        <h3>SEU FORK</h3>
+                        ${forkHTML}
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderActionPanel() {
+            const { currentUser, forkedRepo, pullRequest } = state;
+
+            if (!forkedRepo) {
+                return `<div style="text-align: center;"><button class="btn btn-primary" data-action="fork" ${currentUser !== 'contributor' ? 'disabled' : ''}>Fork Repositório</button></div>`;
+            }
+
+            if (!pullRequest) {
+                const codeForEditor = JSON.stringify(forkedRepo.code, null, 2);
+                return `
+                    <h4>1. Edite o código do seu fork:</h4>
+                    <textarea id="code-editor" ${currentUser !== 'contributor' ? 'disabled' : ''}>${codeForEditor}</textarea>
+                    <h4>2. Proponha suas alterações:</h4>
+                    <input type="text" id="pr-title" placeholder="Título do Pull Request" ${currentUser !== 'contributor' ? 'disabled' : ''}>
+                    <textarea id="pr-body" placeholder="Descreva suas alterações..." ${currentUser !== 'contributor' ? 'disabled' : ''}></textarea>
+                    <div style="text-align:right;">
+                        <button class="btn btn-primary" data-action="create-pr" ${currentUser !== 'contributor' ? 'disabled' : ''}>Abrir Pull Request</button>
+                    </div>
+                `;
+            }
+
+            // Se existe um Pull Request
+            const diffHTML = generateDiff(state.upstreamRepo.code, state.forkedRepo.code);
+            return `
+                <div>
+                    <h3 class="pr-title">${pullRequest.title} <span>#${pullRequest.id}</span></h3>
+                    <div class="pr-status ${pullRequest.status}">${pullRequest.status.toUpperCase()}</div>
+                    <p><strong>Descrição:</strong> ${pullRequest.body}</p>
+                    
+                    <h4>Alterações Propostas (Diff):</h4>
+                    <div class="diff-view">${diffHTML}</div>
+                    
+                    ${pullRequest.status === 'open' ? `
+                        <div style="margin-top: 1.5rem; border-top: 1px solid #eee; padding-top: 1.5rem;">
+                            <button class="btn btn-merge" data-action="merge-pr" ${currentUser !== 'maintainer' ? 'disabled' : ''}>Merge Pull Request</button>
+                            <button class="btn btn-close" data-action="close-pr" ${currentUser !== 'maintainer' ? 'disabled' : ''}>Close Pull Request</button>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+        
+        function render() {
+            const app = document.getElementById('app-container');
+            const historyHTML = state.eventHistory.map(item => `<li>${item}</li>`).join('');
+
+            app.innerHTML = `
+                <div class="simulator-box">
+                    <div class="simulator-header">
+                        <div class="role-switcher">
+                            <button data-action="switch-user" data-role="contributor" class="${state.currentUser === 'contributor' ? 'active' : ''}">Contribuidor</button>
+                            <button data-action="switch-user" data-role="maintainer" class="${state.currentUser === 'maintainer' ? 'active' : ''}">Mantenedor</button>
+                        </div>
+                        <button class="btn" data-action="reset">Reiniciar Simulação</button>
+                    </div>
+                    <div class="simulator-body">
+                        ${renderDidacticTip()}
+                        ${renderRepos()}
+                        <div class="action-panel">
+                            ${renderActionPanel()}
+                        </div>
+                        <div class="history-log">
+                            <h3>Histórico de Eventos</h3>
+                            <ul>${historyHTML}</ul>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        document.getElementById('app-container').addEventListener('click', e => {
+            const action = e.target.dataset.action;
+            if (!action) return;
+
+            switch (action) {
+                case 'switch-user': switchUser(e.target.dataset.role); break;
+                case 'reset': init(); break;
+                case 'fork': forkRepo(); break;
+                case 'create-pr': {
+                    const title = document.getElementById('pr-title').value;
+                    const body = document.getElementById('pr-body').value;
+                    const code = document.getElementById('code-editor').value;
+                    createPullRequest(title, body, code);
+                    break;
+                }
+                case 'merge-pr': mergePullRequest(); break;
+                case 'close-pr': closePullRequest(); break;
+            }
+        });
+
+        function init() {
+            state = initialState();
+            render();
+        }
+
+        init();
+    });
+    </script>
+</body>
+</html>
